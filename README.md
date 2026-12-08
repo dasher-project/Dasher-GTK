@@ -47,8 +47,28 @@ Prebuilt **Linux** packages are attached to each [Release](../../releases):
   ```sh
   flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
   flatpak install --user Dasher-x86_64.flatpak
-  flatpak run org.alternativeinterface.dasher
   ```
+
+  **Upgrading from 6.0.3 or earlier?** The Flatpak used to be called
+  `org.alternativeinterface.dasher`, so the new one installs next to it and
+  starts with default settings. To keep yours, close Dasher and copy them
+  before you start the new one:
+
+  ```sh
+  cd ~/.var/app/org.alternativeinterface.dasher &&
+    mkdir ~/.var/app/at.dasher.Dasher &&
+    cp -a config data ~/.var/app/at.dasher.Dasher/
+  ```
+
+  If `mkdir` says the folder exists, the new Dasher has already been started:
+  close it, rename that folder and run the command again.
+
+  Start the new Dasher with `flatpak run at.dasher.Dasher` (until the old one is
+  removed, both look the same in the app menu). Once it has your settings, you
+  can remove the old one with
+  `flatpak uninstall --user org.alternativeinterface.dasher`. If the old one was
+  installed for the whole computer, use `--system` instead, after everyone who
+  uses it has installed the new one and copied their settings.
 - **AppImage** — `chmod +x Dasher-x86_64.AppImage && ./Dasher-x86_64.AppImage`
   (self-contained).
 
@@ -268,7 +288,7 @@ The stylesheet is not in this tree: `src/UIStyle.css` is compiled into the binar
 Linux is distributed as **Flatpak** and **AppImage**, both built by
 [`.github/workflows/publish.yml`](.github/workflows/publish.yml).
 
-**Flatpak** — manifest: `packaging/flatpak/org.alternativeinterface.dasher.yaml`
+**Flatpak** — manifest: `packaging/flatpak/at.dasher.Dasher.yaml`
 (GNOME 51 runtime + the `rust-stable` SDK extension; builds `rust-tts-wrapper`
 with `TTS_WRAPPER_FEATURES=cloud,sherpaonnx,sherpa-g2p,speaker`). The manifest
 bundles the working tree via a `type: dir` source, so run `flatpak-builder`
@@ -281,8 +301,8 @@ flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flath
 repo=$(pwd)
 mkdir -p /tmp/dasher-fb && cd /tmp/dasher-fb
 flatpak-builder --user --install --force-clean --install-deps-from=flathub build \
-    "$repo/packaging/flatpak/org.alternativeinterface.dasher.yaml"
-flatpak run org.alternativeinterface.dasher
+    "$repo/packaging/flatpak/at.dasher.Dasher.yaml"
+flatpak run at.dasher.Dasher
 ```
 
 The Flatpak build has no network access (a Flathub requirement). The crates
@@ -321,7 +341,7 @@ second. The sha256 guarantees the same file from any of them; the comment next
 to that source in the manifest has the details.
 
 The licence texts of what is linked statically into the speech library are
-installed under `/app/share/licenses/org.alternativeinterface.dasher/`: ONNX
+installed under `/app/share/licenses/at.dasher.Dasher/`: ONNX
 Runtime's `LICENSE` and `ThirdPartyNotices.txt`, sherpa-onnx's `LICENSE`, and
 the licence files of each sherpa-onnx dependency in a directory of its own.
 
@@ -377,7 +397,7 @@ before you tag:
 
 1. **The metainfo carries this release's entry** — add a
    `<release version="…">` block at the top of `<releases>` in
-   [`packaging/org.alternativeinterface.dasher.metainfo.xml`](packaging/org.alternativeinterface.dasher.metainfo.xml)
+   [`packaging/at.dasher.Dasher.metainfo.xml`](packaging/at.dasher.Dasher.metainfo.xml)
    and merge it. The validate workflow fails the tag push on a mismatch, and
    the publish workflow's release job hard-gates on the same check — a tag
    without its entry will not ship packages (that gate exists because
@@ -466,7 +486,7 @@ are there and that headers, static archives and the speech build prefix are
 not; that the desktop file and the metainfo validate; that every library
 resolves in the Platform runtime and no search path leads out of the app; that
 the speech library carries the ONNX Runtime the manifest builds, not a
-prebuilt one; that the app starts, takes its bus name `org.dasher.gtk`, prints
+prebuilt one; that the app starts, takes its bus name `at.dasher.Dasher`, prints
 no error and stops again; that the speech library synthesizes audible speech;
 and, when asked, that the default sound device and `/dev/input` are reachable
 and that `flatpak-builder-lint` reports no new error.
@@ -513,7 +533,7 @@ with a message and cannot hold up the run.
 
 The publish workflow runs the smoke test on both Flatpak legs after the build
 (which also installs the app on the runner), with `--host-checks --installed
-org.alternativeinterface.dasher --network --strict` (a check that cannot run fails the
+at.dasher.Dasher --network --strict` (a check that cannot run fails the
 leg; only the sound device and `/dev/input` checks may be skipped on a
 runner). The voice download is the one thing that may fail without failing
 the leg: when the three attempts do not bring a complete voice, the download

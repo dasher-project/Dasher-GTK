@@ -123,13 +123,13 @@ jobs:
             --arch="${{ matrix.arch }}" \
             --install-deps-from=flathub \
             build \
-            "$GITHUB_WORKSPACE/packaging/flatpak/org.alternativeinterface.dasher.yaml"
+            "$GITHUB_WORKSPACE/packaging/flatpak/at.dasher.Dasher.yaml"
 
       - name: Export bundle
         run: |
           flatpak build-bundle ~/.local/share/flatpak/repo \
             "Dasher-${{ matrix.arch }}.flatpak" \
-            org.alternativeinterface.dasher \
+            at.dasher.Dasher \
             --arch="${{ matrix.arch }}"
 
       - name: Upload Flatpak
@@ -192,7 +192,7 @@ jobs:
           # none): the app gets a private one inside its sandbox.
           python3 packaging/flatpak/tests/smoke-test.py "$RUNNER_TEMP/fb/build" \
             --host-checks \
-            --installed org.alternativeinterface.dasher \
+            --installed at.dasher.Dasher \
             --network --voice-cache "$RUNNER_TEMP/smoke-voice" \
             --strict --allow-skip audio-device,input-devices \
             --keep-logs "$RUNNER_TEMP/smoke-logs"
@@ -315,7 +315,7 @@ jobs:
         run: |
           set -e
           tag_version="${GITHUB_REF_NAME#v}"
-          meta_version="$(grep -m1 -oP '(?<=<release version=")[^"]+' packaging/org.alternativeinterface.dasher.metainfo.xml)"
+          meta_version="$(grep -m1 -oP '(?<=<release version=")[^"]+' packaging/at.dasher.Dasher.metainfo.xml)"
           echo "tag: $tag_version  metainfo: $meta_version"
           if [ "$tag_version" != "$meta_version" ]; then
             echo "::error::Tag v$tag_version has no matching metainfo <release> entry (newest: $meta_version). Add the entry, merge, delete and re-push the tag. Scripts/tag-release.sh enforces this locally."

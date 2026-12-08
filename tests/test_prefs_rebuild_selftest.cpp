@@ -47,7 +47,7 @@ bool rebuild_round(PreferencesWindow* prefs, Glib::RefPtr<Gtk::Application> app)
 } // namespace
 
 int main(int argc, char* argv[]) {
-    auto app = Gtk::Application::create("org.dasher.gtk.prefs-selftest");
+    auto app = Gtk::Application::create("at.dasher.Dasher.prefs-selftest");
 
     auto bridge = std::make_shared<DasherBridge>("Data", "");
     auto prefs = std::make_unique<PreferencesWindow>(bridge, nullptr);
