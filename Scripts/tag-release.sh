@@ -2,7 +2,7 @@
 # Tag a Dasher-GTK release — with the checks that are easy to forget.
 #
 # The tag-vs-metainfo consistency check (validate-metadata.yml) hard-fails a
-# tag push when packaging/org.alternativeinterface.dasher.metainfo.xml doesn't
+# tag push when packaging/at.dasher.Dasher.metainfo.xml doesn't
 # carry a matching <release> entry, and publish.yml refuses to ship packages
 # from such a tag. This script makes the mistake impossible to make quietly:
 # it refuses to tag unless the entry is already in place (plus the usual
@@ -29,7 +29,7 @@ version="$1"
 [[ "$version" =~ ^v(6|[7-9]|[1-9][0-9]+)\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] ||
     die "version must look like v6.0.0 (RFC 0023 §1: vMAJOR.MINOR.PATCH[.-rc.N], MAJOR >= 6), got '$version'"
 bare="${version#v}"
-metainfo="packaging/org.alternativeinterface.dasher.metainfo.xml"
+metainfo="packaging/at.dasher.Dasher.metainfo.xml"
 
 # 1. Run from the repo root (script may be invoked from anywhere)
 root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not a git checkout"

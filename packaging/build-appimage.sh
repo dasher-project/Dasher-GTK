@@ -50,22 +50,22 @@ cp -r "$BUILD_DIR/Dasher/Strings" "$APPDIR/usr/share/dasher/"
 cp -r "$BUILD_DIR/Dasher/Resources" "$APPDIR/usr/share/dasher/"
 
 # Desktop entry + icons
-cp packaging/org.alternativeinterface.dasher.desktop \
+cp packaging/at.dasher.Dasher.desktop \
    "$APPDIR/usr/share/applications/"
 cp Resources/icon.png \
-   "$APPDIR/usr/share/icons/hicolor/48x48/apps/org.alternativeinterface.dasher.png"
+   "$APPDIR/usr/share/icons/hicolor/48x48/apps/at.dasher.Dasher.png"
 cp DasherCore/Data/dasher.svg \
-   "$APPDIR/usr/share/icons/hicolor/scalable/apps/org.alternativeinterface.dasher.svg"
+   "$APPDIR/usr/share/icons/hicolor/scalable/apps/at.dasher.Dasher.svg"
 
 # Desktop file at AppDir root for linuxdeploy
-cat > "$APPDIR/org.alternativeinterface.dasher.desktop" << 'DESKTOP'
+cat > "$APPDIR/at.dasher.Dasher.desktop" << 'DESKTOP'
 [Desktop Entry]
 Type=Application
 Name=Dasher
 GenericName=Predictive Text Entry
 Comment=Enter text without a keyboard using zooming predictive input
 Exec=dasher
-Icon=org.alternativeinterface.dasher
+Icon=at.dasher.Dasher
 Terminal=false
 StartupNotify=true
 Categories=Utility;Accessibility;
@@ -131,9 +131,9 @@ LINUXDEPLOY=./squashfs-root/AppRun
 # linuxdeploy bundles deps into the AppDir, but we use our custom AppRun
 "$LINUXDEPLOY" \
   --appdir "$APPDIR" \
-  --desktop-file "$APPDIR/org.alternativeinterface.dasher.desktop" \
-  --icon-file "$APPDIR/usr/share/icons/hicolor/48x48/apps/org.alternativeinterface.dasher.png" \
-  --icon-file "$APPDIR/usr/share/icons/hicolor/scalable/apps/org.alternativeinterface.dasher.svg" \
+  --desktop-file "$APPDIR/at.dasher.Dasher.desktop" \
+  --icon-file "$APPDIR/usr/share/icons/hicolor/48x48/apps/at.dasher.Dasher.png" \
+  --icon-file "$APPDIR/usr/share/icons/hicolor/scalable/apps/at.dasher.Dasher.svg" \
   --plugin gtk
 
 # Clear the squashfs-root so appimagetool's own extraction below
