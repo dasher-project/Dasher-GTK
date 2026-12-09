@@ -49,9 +49,9 @@ Prebuilt **Linux** packages are attached to each [Release](../../releases):
   flatpak install --user Dasher-x86_64.flatpak
   ```
 
-  **Upgrading from 6.0.3 or earlier?** The Flatpak used to be called
-  `org.alternativeinterface.dasher`, so the new one installs next to it and
-  starts with default settings. To keep yours, close Dasher and copy them
+  **Moving from 6.0.3 or earlier to a newer release?** The Flatpak used to be
+  called `org.alternativeinterface.dasher`, so the new one installs next to it
+  and starts with default settings. To keep yours, close Dasher and copy them
   before you start the new one:
 
   ```sh
@@ -63,9 +63,15 @@ Prebuilt **Linux** packages are attached to each [Release](../../releases):
   If `mkdir` says the folder exists, the new Dasher has already been started:
   close it, rename that folder and run the command again.
 
-  Start the new Dasher with `flatpak run at.dasher.Dasher` (until the old one is
-  removed, both look the same in the app menu). Once it has your settings, you
-  can remove the old one with
+  If you changed the old one's permissions (with Flatseal or `flatpak override`),
+  make the same changes for `at.dasher.Dasher` before you start it.
+
+  Start Dasher with `flatpak run at.dasher.Dasher` (for 6.0.3 and earlier,
+  `flatpak run org.alternativeinterface.dasher`).
+
+  If you moved from 6.0.3 or earlier, start it that way until the old one is
+  removed: both look the same in the app menu. Once the new one has your
+  settings, you can remove the old one with
   `flatpak uninstall --user org.alternativeinterface.dasher`. If the old one was
   installed for the whole computer, use `--system` instead, after everyone who
   uses it has installed the new one and copied their settings.
