@@ -134,11 +134,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SANDBOX_HELPERS = HERE / "sandbox"
 
-APP_ID = "org.alternativeinterface.dasher"
+APP_ID = "at.dasher.Dasher"
 COMMAND = "dasher"
 # The GApplication id set in src/main.cpp, which is what the app registers
-# on the session bus. Not the Flatpak app id, hence the --own-name below.
-BUS_NAME = "org.dasher.gtk"
+# on the session bus. It is the Flatpak app id, so no --own-name is needed.
+BUS_NAME = APP_ID
 
 # ── Permissions ──────────────────────────────────────────────────────────
 # The complete finish-args of the manifest. The build must have exactly
@@ -152,14 +152,13 @@ EXPECTED_FINISH_ARGS = [
     "--share=ipc",  # X11 shared memory
     "--share=network",  # cloud speech engines, voice downloads, opt-in analytics
     "--device=all",  # joysticks and switch interfaces under /dev/input (SDL)
-    f"--own-name={BUS_NAME}",  # GtkApplication registers this name at startup
     "--talk-name=org.a11y.Bus",  # AT-SPI
     "--talk-name=org.a11y.*",
     "--filesystem=home",  # open/save text files, import/export training data
 ]
 # Asked for by name in reviews, so they get a message of their own.
 FORBIDDEN_FINISH_ARGS = {
-    "--socket=session-bus": "full session bus access; --own-name/--talk-name are enough",
+    "--socket=session-bus": "full session bus access; --talk-name is enough",
     "--socket=system-bus": "full system bus access",
     "--filesystem=host": "the whole host file system",
     "--device=shm": "not needed",
@@ -234,14 +233,8 @@ CLEANED_SUFFIXES = (".a", ".la")
 # error fails the run. An entry whose error is no longer reported is
 # pointed out so that it gets deleted. Warnings are printed, never fatal.
 LINT_EXPECTED_ERRORS = {
-    "manifest": {
-        "appid-url-not-reachable": (
-            "alternativeinterface.org does not resolve; needs the domain or another app id "
-            "(a project decision, see the PR's open items)"
-        ),
-    },
+    "manifest": {},
     "builddir": {
-        "appid-url-not-reachable": "as for the manifest",
         "appstream-external-screenshot-url": (
             "flatpak-builder points the catalogue's screenshots at dl.flathub.org/media only "
             "with --mirror-screenshots-url, which Flathub's own builds pass; a build outside "
@@ -1852,7 +1845,7 @@ def check_bus_name(suite):
             )
     if problems:
         raise Failure(*problems)
-    return f"owned after {result.get('seconds_to_name')} s; granted by the session bus policy"
+    return f"owned after {result.get('seconds_to_name')} s; allowed by the metadata"
 
 
 @check(

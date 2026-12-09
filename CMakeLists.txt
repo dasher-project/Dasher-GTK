@@ -220,7 +220,7 @@ ADD_Executable(Dasher
 # between the tag and what the app claims (it read a hardcoded "0.2.2" for
 # several releases). The CACHE default is the fallback for tarball builds
 # where no git metadata exists; keep it in sync with the latest tag. Also
-# keep packaging/org.alternativeinterface.dasher.metainfo.xml releases in
+# keep packaging/at.dasher.Dasher.metainfo.xml releases in
 # sync — validate-metadata.yml checks they agree on tag builds.
 find_program(GIT_EXECUTABLE git)
 if(GIT_EXECUTABLE)
@@ -447,7 +447,7 @@ install(DIRECTORY ${CMAKE_BINARY_DIR}/Dasher/ DESTINATION . USE_SOURCE_PERMISSIO
 # install(DIRECTORY) above; uses standard share/ locations via GNUInstallDirs.
 if(UNIX AND NOT APPLE)
 	include(GNUInstallDirs)
-	set(DASHER_APP_ID "org.alternativeinterface.dasher")
+	set(DASHER_APP_ID "at.dasher.Dasher")
 	install(FILES packaging/${DASHER_APP_ID}.desktop
 		DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
 		COMPONENT dasher-metadata)

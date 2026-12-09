@@ -800,15 +800,6 @@ class PermissionTests(SmokeTestCase):
                 self.assertEqual(len(problems), 1, problems)
                 self.assertIn(f"missing permission {dropped} ", problems[0])
 
-    def test_a_changed_bus_name_is_one_extra_and_one_missing(self):
-        changed = [
-            arg.replace("org.dasher.gtk", "org.dasher.other") for arg in smoke.EXPECTED_FINISH_ARGS
-        ]
-        problems = self.broken_metadata(
-            r"unexpected permission --own-name=org.dasher.other", changed
-        )
-        self.assertTrue(any("missing permission --own-name=org.dasher.gtk" in p for p in problems))
-
     def test_sections_that_grant_something_else_fail(self):
         for label, extra, pattern in (
             (
@@ -1926,7 +1917,7 @@ class LintVerdictTests(unittest.TestCase):
                     "errors": list(expected) + ["finish-args-arbitrary-dbus-access"],
                     "info": [
                         "finish-args-arbitrary-dbus-access: finish-args has socket access",
-                        "appid-url-not-reachable: Tried https://alternativeinterface.org",
+                        "appid-url-not-reachable: Tried https://example.org",
                     ],
                 }
                 problems, notes = smoke.lint_verdict(kind, report)
@@ -2556,8 +2547,8 @@ GOOD_START = {
     },
     "name_owned": True,
     "seconds_to_name": 0.21,
-    "names_owned": ["org.dasher.gtk"],
-    "names_on_bus": ["org.dasher.gtk"],
+    "names_owned": ["at.dasher.Dasher"],
+    "names_on_bus": ["at.dasher.Dasher"],
     "alive_seconds": 5.23,
     "exited_early": False,
     "name_owned_at_end": True,
@@ -2607,7 +2598,7 @@ class HeadlessRunTests(SmokeTestCase):
                 "/run/dasher-smoke/headless.json",
                 "/run/dasher-smoke",
                 "dasher",
-                "org.dasher.gtk",
+                "at.dasher.Dasher",
                 "2.5",
             ],
         )
@@ -2765,7 +2756,7 @@ class HeadlessJudgementTests(SmokeTestCase):
         self.assertFails(
             self.suite_with(name_owned=False, names_owned=[], names_on_bus=[]),
             "bus-name",
-            r"org.dasher.gtk was not owned .* \(names on the bus: none\)",
+            r"at.dasher.Dasher was not owned .* \(names on the bus: none\)",
         )
         self.assertFails(
             self.suite_with(name_owned=False, names_owned=[], names_on_bus=["org.example.A"]),
@@ -2777,36 +2768,28 @@ class HeadlessJudgementTests(SmokeTestCase):
         self.assertFails(
             self.suite_with(name_owned_at_end=False),
             "bus-name",
-            r"org.dasher.gtk was given up while the app was running",
+            r"at.dasher.Dasher was given up while the app was running",
         )
 
-    def test_a_name_the_metadata_does_not_grant_fails(self):
-        other = [
-            a.replace("org.dasher.gtk", "org.dasher.other") for a in smoke.EXPECTED_FINISH_ARGS
-        ]
-        problems = self.assertFails(
-            self.suite_with(finish_args=other),
-            "bus-name",
-            r"owns org.dasher.gtk but the metadata's session bus policy does not grant\s+it",
-        )
-        self.assertTrue(
-            any(
-                "grants --own-name=org.dasher.other but the app does not take" in p
-                for p in problems
-            )
-        )
-
-    def test_another_name_the_app_takes_has_to_be_granted_too(self):
-        names = ["org.dasher.gtk", "org.example.Extra"]
+    def test_another_name_the_app_takes_has_to_be_granted(self):
+        names = [APP_ID, "org.example.Extra"]
         self.assertFails(
             self.suite_with(names_owned=names, names_on_bus=names),
             "bus-name",
             r"owns org.example.Extra but .* \(--own-name=org.example.Extra\)",
         )
+        self.assertPasses(
+            self.suite_with(
+                names_owned=names,
+                names_on_bus=names,
+                finish_args=smoke.EXPECTED_FINISH_ARGS + ["--own-name=org.example.Extra"],
+            ),
+            "bus-name",
+        )
 
     def test_the_app_id_needs_no_grant(self):
-        names = ["org.dasher.gtk", APP_ID]
-        self.assertPasses(self.suite_with(names_owned=names, names_on_bus=names), "bus-name")
+        self.assertNotIn(f"--own-name={APP_ID}", smoke.EXPECTED_FINISH_ARGS)
+        self.assertPasses(self.suite_with(names_owned=[APP_ID]), "bus-name")
 
     def test_a_grant_the_app_does_not_use_fails(self):
         self.assertFails(
@@ -2893,7 +2876,7 @@ class HeadlessJudgementTests(SmokeTestCase):
         self.assertFails(
             self.suite_with(name_released=False),
             "shutdown",
-            r"org.dasher.gtk still has an owner after the app was stopped",
+            r"at.dasher.Dasher still has an owner after the app was stopped",
         )
 
     def test_the_known_issues_all_have_a_reason(self):
@@ -4232,8 +4215,9 @@ class LintTests(SmokeTestCase):
 
     def test_the_accepted_errors_pass_and_are_named(self):
         for kind, name in (("manifest", "lint-manifest"), ("builddir", "lint-builddir")):
-            with self.subTest(kind):
-                expected = sorted(smoke.LINT_EXPECTED_ERRORS[kind])
+            accepted = {"an-error": "a reason", "another-error": "a reason"}
+            with self.subTest(kind), mock.patch.dict(smoke.LINT_EXPECTED_ERRORS, {kind: accepted}):
+                expected = sorted(accepted)
                 self.linter({"errors": expected}, status=1)
                 fixture = self.with_manifest()
                 suite = fixture.suite()
@@ -4919,7 +4903,7 @@ class RunnerTests(SmokeTestCase):
         self.assertEqual(out.getvalue(), "SKIP  files: no build directory given\n")
 
     def test_the_work_directory_is_removed_after_a_run(self):
-        self.linter({"errors": ["appid-url-not-reachable"]}, status=1)
+        self.linter({})
         record = self.tmp / "lint.cwd"
         status, out, _ = self.main(
             self.fixture().with_manifest(), "--check", "lint-manifest", "--host-checks"
@@ -5052,7 +5036,7 @@ class SandboxHelperTests(SmokeTestCase):
         ):
             outcome = None
             try:
-                headless.main([str(result_path), str(logs), "dasher", "org.dasher.gtk", "0"])
+                headless.main([str(result_path), str(logs), "dasher", "at.dasher.Dasher", "0"])
             except BaseException as e:  # what main() lets through
                 outcome = e
         return json.loads(result_path.read_text()), log, outcome
@@ -5140,11 +5124,11 @@ class SandboxHelperTests(SmokeTestCase):
             with self.subTest(stdout), mock.patch.object(
                 headless.subprocess, "run", return_value=completed(stdout)
             ) as run:
-                self.assertEqual(headless.exported_actions("org.dasher.gtk"), expected)
+                self.assertEqual(headless.exported_actions("at.dasher.Dasher"), expected)
                 self.assertEqual(
                     run.call_args[0][0][3:],
                     [
-                        *("--dest", "org.dasher.gtk", "--object-path", "/org/dasher/gtk"),
+                        *("--dest", "at.dasher.Dasher", "--object-path", "/at/dasher/Dasher"),
                         *("--method", "org.gtk.Actions.List"),
                     ],
                 )
@@ -5495,7 +5479,7 @@ class MutationScriptTests(SmokeTestCase):
     def test_run_smoke_reads_the_status_lines(self):
         output = (
             "PASS  files: 14 files, 10 alphabets\n"
-            "FAIL  bus-name: the app owns org.dasher.gtk and the metadata lets it\n"
+            "FAIL  bus-name: the app owns at.dasher.Dasher and the metadata lets it\n"
             "        - a problem\n"
             "SKIP  speech-install: downloads a voice\n"
             "\nSummary: 1 passed, 1 failed, 1 skipped (of 3)\n"

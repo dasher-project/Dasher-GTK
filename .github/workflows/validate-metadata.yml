@@ -18,10 +18,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y desktop-file-utils appstream
 
       - name: Validate desktop entry
-        run: desktop-file-validate packaging/org.alternativeinterface.dasher.desktop
+        run: desktop-file-validate packaging/at.dasher.Dasher.desktop
 
       - name: Validate AppStream metainfo
-        run: appstreamcli validate --no-net packaging/org.alternativeinterface.dasher.metainfo.xml
+        run: appstreamcli validate --no-net packaging/at.dasher.Dasher.metainfo.xml
 
       # Version drift gate (RFC 0016): the app reports a git-derived version,
       # so nothing forces a tag to match the metainfo's latest <release>. On
@@ -54,7 +54,7 @@ jobs:
           describe="$(git describe --tags --match 'v*' 2>/dev/null || true)"
           [ -n "$describe" ] || { echo "No v* tag reachable — skipping"; exit 0; }
           tag_version="${describe%%-*}"; tag_version="${tag_version#v}"
-          meta_version="$(grep -m1 -oP '(?<=<release version=")[^"]+' packaging/org.alternativeinterface.dasher.metainfo.xml)"
+          meta_version="$(grep -m1 -oP '(?<=<release version=")[^"]+' packaging/at.dasher.Dasher.metainfo.xml)"
           echo "git: $tag_version  metainfo: $meta_version"
           if [ "$tag_version" != "$meta_version" ]; then
             if [[ "$GITHUB_REF" == refs/tags/v* ]]; then

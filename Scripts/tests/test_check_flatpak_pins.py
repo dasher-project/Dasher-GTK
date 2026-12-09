@@ -111,7 +111,7 @@ WRAPPER_VERSION = "1.16.2"
 
 GITLINKS = {"rust-tts-wrapper": WRAPPER, "DasherCore": CORE, "Thirdparty/SDL": SDL}
 
-MANIFEST_NAME = "packaging/flatpak/org.alternativeinterface.dasher.yaml"
+MANIFEST_NAME = "packaging/flatpak/at.dasher.Dasher.yaml"
 LOCK_NAME = "packaging/flatpak/rust-tts-wrapper-Cargo.lock"
 LOCK_COMMIT_NAME = "packaging/flatpak/rust-tts-wrapper-Cargo.lock.commit"
 CARGO_SOURCES_NAME = "packaging/flatpak/cargo-sources.json"
@@ -399,7 +399,7 @@ def render_manifest(
     ]
     return (
         "---\n"
-        "app-id: org.alternativeinterface.dasher\n"
+        "app-id: at.dasher.Dasher\n"
         "runtime: org.gnome.Platform\n"
         "runtime-version: '51'\n"
         "command: dasher\n"

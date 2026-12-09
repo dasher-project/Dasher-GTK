@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>org.alternativeinterface.dasher</id>
+  <id>at.dasher.Dasher</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Dasher</name>
@@ -17,7 +17,14 @@
       This is the GTK 4 front-end, built on the shared DasherCore engine.
     </p>
   </description>
-  <launchable type="desktop-id">org.alternativeinterface.dasher.desktop</launchable>
+  <launchable type="desktop-id">at.dasher.Dasher.desktop</launchable>
+  <!-- The app id up to 6.0.3. -->
+  <provides>
+    <id>org.alternativeinterface.dasher</id>
+  </provides>
+  <replaces>
+    <id>org.alternativeinterface.dasher</id>
+  </replaces>
   <categories>
     <category>Utility</category>
     <category>Accessibility</category>
@@ -31,7 +38,7 @@
   <url type="homepage">https://github.com/dasher-project</url>
   <url type="bugtracker">https://github.com/dasher-project/Dasher-GTK/issues</url>
   <url type="vcs-browser">https://github.com/dasher-project/Dasher-GTK</url>
-  <developer id="org.alternativeinterface">
+  <developer id="at.dasher">
     <name>The Dasher Project</name>
   </developer>
   <screenshots>

@@ -1,5 +1,5 @@
 ---
-app-id: org.alternativeinterface.dasher
+app-id: at.dasher.Dasher
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
@@ -13,14 +13,9 @@ separate-locales: false
 finish-args:
   - --socket=fallback-x11
   - --socket=wayland
-  # GtkApplication registers its application id on the session bus at
-  # startup; without the right to own that name the app aborts with
-  # "Failed to register: ... ServiceUnknown". The id set in src/main.cpp is
-  # org.dasher.gtk, not the Flatpak app-id (which an app may always own), so
-  # it is granted by name. Nothing else in the app talks to the session bus
-  # beyond the a11y names below and the portals, which every Flatpak app can
-  # reach, so the full --socket=session-bus is not needed.
-  - --own-name=org.dasher.gtk
+  # No session bus access beyond the a11y names below: GtkApplication registers
+  # the id set in src/main.cpp, which is the Flatpak app-id, a name every
+  # Flatpak app may own. The portals need no permission either.
   - --share=ipc
   # Network at runtime (the build itself stays offline). The cloud speech
   # engines call their providers' APIs, and the Sherpa voices (models and
@@ -504,10 +499,10 @@ modules:
       - cmake --build _build -j$(nproc)
       - cmake --install _build
     post-install:
-      - install -Dm644 packaging/org.alternativeinterface.dasher.desktop /app/share/applications/org.alternativeinterface.dasher.desktop
-      - install -Dm644 packaging/org.alternativeinterface.dasher.metainfo.xml /app/share/metainfo/org.alternativeinterface.dasher.metainfo.xml
-      - install -Dm644 Resources/icon.png /app/share/icons/hicolor/48x48/apps/org.alternativeinterface.dasher.png
-      - install -Dm644 DasherCore/Data/dasher.svg /app/share/icons/hicolor/scalable/apps/org.alternativeinterface.dasher.svg
+      - install -Dm644 packaging/at.dasher.Dasher.desktop /app/share/applications/at.dasher.Dasher.desktop
+      - install -Dm644 packaging/at.dasher.Dasher.metainfo.xml /app/share/metainfo/at.dasher.Dasher.metainfo.xml
+      - install -Dm644 Resources/icon.png /app/share/icons/hicolor/48x48/apps/at.dasher.Dasher.png
+      - install -Dm644 DasherCore/Data/dasher.svg /app/share/icons/hicolor/scalable/apps/at.dasher.Dasher.svg
       # The app installs as a portable dir at /app (binary + libdasher.so), and
       # the gtkmm C++ stack builds into /app/lib64 (flatpak only searches
       # /app/lib). Flatpak's `command: dasher` resolves via /app/bin, so add a

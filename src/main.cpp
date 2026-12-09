@@ -85,7 +85,7 @@
             analytics::AnalyticsClient::instance().capture_exception(env, /*deferred=*/true);
         });
 
-        auto app = Gtk::Application::create("org.dasher.gtk");
+        auto app = Gtk::Application::create("at.dasher.Dasher");
         // Shows the window and returns when it is closed.
         return app->make_window_and_run<MainWindow>(argc, argv);
     }

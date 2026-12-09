@@ -40,7 +40,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SMOKE_TEST = HERE / "smoke-test.py"
-APP_ID = "org.alternativeinterface.dasher"
+APP_ID = "at.dasher.Dasher"
 LICENCES = f"files/share/licenses/{APP_ID}"
 METAINFO = f"files/share/metainfo/{APP_ID}.metainfo.xml"
 DESKTOP = f"files/share/applications/{APP_ID}.desktop"
@@ -118,8 +118,13 @@ MUTATIONS = [
     ),
     (
         "other-bus-name",
-        "--own-name is changed to a name the app does not take",
-        lambda b: edit(b, "metadata", r"(?m)^org\.dasher\.gtk=own$", "org.dasher.other=own"),
+        "finish-args gains --own-name for a name the app does not take",
+        lambda b: edit(
+            b,
+            "metadata",
+            r"\[Session Bus Policy\]\n",
+            "[Session Bus Policy]\norg.dasher.other=own\n",
+        ),
         ["permissions", "bus-name"],
     ),
     (

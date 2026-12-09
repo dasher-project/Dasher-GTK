@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify the Flatpak manifest's submodule pins follow the submodules.
 
-The Flatpak manifest (packaging/flatpak/org.alternativeinterface.dasher.yaml)
+The Flatpak manifest (packaging/flatpak/at.dasher.Dasher.yaml)
 builds from the working tree but clones the submodules from their own git
 sources with hand-maintained pins. When a submodule bumps and the manifest
 pin is forgotten, the Flatpak build compiles a stale dependency against the
@@ -92,7 +92,7 @@ try:
 except ImportError:  # parse_manifest() stops the run and says what to install
     yaml = None
 
-MANIFEST = Path("packaging/flatpak/org.alternativeinterface.dasher.yaml")
+MANIFEST = Path("packaging/flatpak/at.dasher.Dasher.yaml")
 # rust-tts-wrapper commits no Cargo.lock; the manifest ships this one and
 # the crate list generated from it (see the comments in the manifest).
 CARGO_LOCK = MANIFEST.with_name("rust-tts-wrapper-Cargo.lock")
