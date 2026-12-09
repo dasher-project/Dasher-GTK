@@ -6,6 +6,9 @@ sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
 command: dasher
+# Keep the translations in the app: the .Locale extension they would otherwise
+# go to is not part of the bundles on the Releases page.
+separate-locales: false
 
 finish-args:
   - --socket=fallback-x11

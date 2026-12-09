@@ -114,6 +114,7 @@ import argparse
 import array
 import configparser
 import ctypes
+import gettext
 import hashlib
 import json
 import math
@@ -1369,6 +1370,66 @@ def check_files(suite):
     if problems:
         raise Failure(*problems)
     return f"{len(EXPECTED_FILES) + len(EXPECTED_EXPORTS)} files, {len(alphabets)} alphabets"
+
+
+def symlink_below(root, path):
+    """True when `path` or a directory between it and `root` is a symlink."""
+    return any(p.is_symlink() for p in (path, *path.parents) if root in p.parents)
+
+
+def catalog_problem(path, language):
+    """Why the .mo file at `path` is no use to gettext, or None."""
+    try:
+        with open(path, "rb") as f:
+            catalog = gettext.GNUTranslations(f)
+    except (OSError, UnicodeDecodeError) as e:
+        return f"cannot be loaded ({e})"
+    if catalog.info().get("language", "").replace("-", "_") != language:
+        return "is for another language"
+    if language == "fr":
+        translated = catalog.gettext("Speech") != "Speech"
+    else:
+        translated = any(
+            isinstance(k, str) and k and v and v != k for k, v in catalog._catalog.items()
+        )
+    return None if translated else "translates nothing"
+
+
+@check("translations", "every language of po/LINGUAS has a loadable catalogue the app looks for")
+def check_translations(suite):
+    linguas = suite.repo / "po/LINGUAS"
+    text = linguas.read_text() if linguas.is_file() else ""
+    languages = [word.replace("-", "_") for word in text.split()]
+    problems = []
+    if not languages:
+        problems.append("po/LINGUAS is missing or empty: it names the languages to look for")
+    if not (suite.files / "share/locale").is_dir():
+        problems.append("/app/share/locale is missing: no translations are installed")
+        languages = []
+    found = {}
+    for language in languages:
+        path = suite.files / f"share/locale/{language}/LC_MESSAGES/dasher-gtk.mo"
+        if symlink_below(suite.files, path):
+            why = "is a symlink (separate-locales moved it to the .Locale extension)"
+        elif not path.is_file():
+            why = "is missing"
+        else:
+            why = catalog_problem(path, language)
+        if why:
+            found.setdefault(why, []).append(language)
+    for what, names in found.items():
+        shown = ", ".join(names[:8])
+        more = f" and {len(names) - 8} more" if len(names) > 8 else ""
+        problems.append(f"dasher-gtk.mo of {len(names)} language(s) {what}: {shown}{more}")
+    binary = suite.files / "dasher"
+    if binary.is_file() and b"/app/share/locale\0" not in binary.read_bytes():
+        problems.append(
+            "/app/dasher does not contain /app/share/locale: it looks for its translations "
+            "elsewhere"
+        )
+    if problems:
+        raise Failure(*problems)
+    return f"{len(languages)} languages"
 
 
 @check("licences", "licence texts of the statically linked speech code are installed")

@@ -91,6 +91,7 @@ LICENCES = f"share/licenses/{APP_ID}"
 STATIC_CHECKS = [
     "permissions",
     "files",
+    "translations",
     "licences",
     "cleanup",
     "desktop-file",
@@ -280,6 +281,31 @@ def real_screenshot_path():
     return smoke.pinned_screenshot_url(image.text.strip())[1]
 
 
+def make_mo(language, messages):
+    """The bytes of a gettext catalogue (.mo) with `messages`, msgid to msgstr."""
+    header = f"Language: {language}\nContent-Type: text/plain; charset=UTF-8\n"
+    items = sorted({"": header, **messages}.items())
+    ids = b"".join(k.encode() + b"\0" for k, _ in items)
+    strs = b"".join(v.encode() + b"\0" for _, v in items)
+    count = len(items)
+    start = 28 + 16 * count
+    table, at_id, at_str = b"", start, start + len(ids)
+    for k, _ in items:
+        table += struct.pack("<II", len(k.encode()), at_id)
+        at_id += len(k.encode()) + 1
+    for _, v in items:
+        table += struct.pack("<II", len(v.encode()), at_str)
+        at_str += len(v.encode()) + 1
+    head = struct.pack("<7I", 0x950412DE, 0, count, 28, 28 + 8 * count, 0, 0)
+    return head + table + ids + strs
+
+
+def translated_mo(language):
+    # The catalogues say zh-CN, the directories zh_CN.
+    speech = "Discours" if language == "fr" else f"Speech ({language})"
+    return make_mo(language.replace("_", "-"), {"Speech": speech})
+
+
 class Fixture:
     """A made-up build directory that passes every check that needs no
     sandbox, and a made-up checkout to compare it with."""
@@ -308,7 +334,7 @@ class Fixture:
                 needed=["libdasher.so", "librust_tts_wrapper.so", "libc.so.6"],
                 rpath=["$ORIGIN"],
                 comment=[GCC_IDENT],
-                extra=b"\0" + self.version.encode() + b"\0",
+                extra=b"\0" + self.version.encode() + b"\0/app/share/locale\0",
             ),
             mode=0o755,
         )
@@ -329,12 +355,21 @@ class Fixture:
         for name in smoke.SHERPA_DEP_LICENCE_DIRS:
             write(files / LICENCES / "sherpa-onnx" / name / "LICENSE", f"licence of {name}\n")
         write(files / "Data/alphabet.english.xml", "<alphabets/>")
+        shutil.copy(REPO / "po/LINGUAS", write(self.repo / "po/LINGUAS"))
+        for language in self.languages():
+            write(self.catalog(language), translated_mo(language))
         for relative in smoke.EXPECTED_EXPORTS:
             write(self.build / "export" / relative)
         # The checkout: only what the checks read from it.
         shutil.copy(REAL_METAINFO, write(self.repo / "packaging" / REAL_METAINFO.name))
         shutil.copy(REPO / self.screenshot, write(self.repo / self.screenshot))
         write(self.repo / "CMakeLists.txt", self.cmake(self.version))
+
+    def languages(self):
+        return [w.replace("-", "_") for w in (self.repo / "po/LINGUAS").read_text().split()]
+
+    def catalog(self, language):
+        return self.files / f"share/locale/{language}/LC_MESSAGES/dasher-gtk.mo"
 
     @staticmethod
     def cmake(version):
@@ -986,6 +1021,135 @@ class FilesTests(SmokeTestCase):
 
         problems = self.broken(r"libdasher.so is missing", two)
         self.assertEqual(len(problems), 2)
+
+
+class TranslationsTests(SmokeTestCase):
+    CHECK = "translations"
+
+    def test_passes_and_counts(self):
+        fixture = self.fixture()
+        self.assertEqual(len(fixture.languages()), 32)
+        self.assertIn("zh_CN", fixture.languages())
+        self.assertEqual(self.passes(fixture.suite()), "32 languages")
+
+    def test_a_missing_catalogue_fails_under_the_name_gettext_looks_for(self):
+        for language in ("de", "zh_CN", "pt_PT"):
+            with self.subTest(language):
+                self.broken(
+                    rf"dasher-gtk.mo of 1 language\(s\) is missing: {language}$",
+                    lambda f, language=language: f.catalog(language).unlink(),
+                )
+
+    def test_a_catalogue_under_the_name_in_po_linguas_fails(self):
+        def dashed(fixture):
+            locale = fixture.files / "share/locale"
+            (locale / "zh_CN").rename(locale / "zh-CN")
+
+        self.broken(r"is missing: zh_CN$", dashed)
+
+    def test_no_locale_directory_fails_in_one_line(self):
+        problems = self.broken(
+            r"^/app/share/locale is missing", lambda f: shutil.rmtree(f.files / "share/locale")
+        )
+        self.assertEqual(len(problems), 1)
+
+    def test_many_missing_catalogues_are_listed_briefly(self):
+        def all_but_one(fixture):
+            for language in fixture.languages()[1:]:
+                fixture.catalog(language).unlink()
+
+        problems = self.broken(r"of 31 language\(s\) is missing: .* and 23 more$", all_but_one)
+        self.assertEqual(len(problems), 1)
+        self.assertEqual(problems[0].count(","), 7)
+
+    def test_a_symlink_means_separate_locales_split_it_out(self):
+        def file_link(fixture):
+            fixture.catalog("fr").unlink()
+            os.symlink("/nonexistent/dasher-gtk.mo", fixture.catalog("fr"))
+
+        def directory_link(fixture):
+            shutil.rmtree(fixture.files / "share/locale/de")
+            os.symlink("/nonexistent/de", fixture.files / "share/locale/de")
+
+        def locale_link(fixture):
+            (fixture.files / "share/locale").rename(fixture.root / "elsewhere")
+            os.symlink(fixture.root / "elsewhere", fixture.files / "share/locale")
+
+        for label, breakage, count in (
+            ("file", file_link, 1),
+            ("directory", directory_link, 1),
+            ("share/locale", locale_link, 32),
+        ):
+            with self.subTest(label):
+                self.broken(
+                    rf"of {count} language\(s\) is a symlink \(separate-locales moved it", breakage
+                )
+
+    def test_a_file_that_is_not_a_catalogue_fails(self):
+        self.broken(
+            r"of 1 language\(s\) cannot be loaded .*: it$",
+            lambda f: f.catalog("it").write_bytes(b"not a catalogue, but long enough to read"),
+        )
+
+    def test_a_catalogue_that_translates_nothing_fails(self):
+        for label, language, messages in (
+            ("same text", "de", {"Speech": "Speech", "Quit": "Quit"}),
+            ("empty text", "de", {"Speech": "", "Quit": ""}),
+            ("header only", "de", {}),
+            ("fr without Speech", "fr", {"Quit": "Quitter"}),
+            ("fr same", "fr", {"Speech": "Speech"}),
+        ):
+            with self.subTest(label):
+                self.broken(
+                    rf"of 1 language\(s\) translates nothing: {language}$",
+                    lambda f, language=language, messages=messages: write(
+                        f.catalog(language), make_mo(language, messages)
+                    ),
+                )
+
+    def test_a_catalogue_of_another_language_fails(self):
+        for label, data in (
+            ("another language", translated_mo("es")),
+            ("no language", make_mo("", {"Speech": "Discours"})),
+        ):
+            with self.subTest(label):
+                self.broken(
+                    r"of 1 language\(s\) is for another language: fr$",
+                    lambda f, data=data: write(f.catalog("fr"), data),
+                )
+
+    def test_a_binary_that_looks_elsewhere_fails(self):
+        def elsewhere(fixture):
+            binary = fixture.files / "dasher"
+            binary.write_bytes(binary.read_bytes().replace(b"/app/share/locale\0", b"/app/\0"))
+
+        self.broken(r"^/app/dasher does not contain /app/share/locale", elsewhere)
+
+        def prefix_only(fixture):
+            binary = fixture.files / "dasher"
+            data = binary.read_bytes().replace(b"/app/share/locale\0", b"/app/share/locales\0")
+            binary.write_bytes(data)
+
+        self.broken(r"^/app/dasher does not contain /app/share/locale", prefix_only)
+
+    def test_both_problems_are_reported_at_once(self):
+        def both(fixture):
+            shutil.rmtree(fixture.files / "share/locale")
+            binary = fixture.files / "dasher"
+            binary.write_bytes(binary.read_bytes().replace(b"/app/share/locale\0", b"/app/\0"))
+
+        self.assertEqual(len(self.broken(r"share/locale is missing", both)), 2)
+
+    def test_no_list_of_languages_fails(self):
+        for mutate in (
+            lambda f: (f.repo / "po/LINGUAS").unlink(),
+            lambda f: (f.repo / "po/LINGUAS").write_text("\n"),
+        ):
+            self.broken(r"^po/LINGUAS is missing or empty", mutate)
+
+    def test_the_catalogues_of_the_repository_are_what_the_fixture_stands_for(self):
+        linguas = (REPO / "po/LINGUAS").read_text().split()
+        self.assertEqual(sorted(p.stem for p in (REPO / "po").glob("*.po")), sorted(linguas))
 
 
 class LicenceTests(SmokeTestCase):
@@ -4434,7 +4598,7 @@ class RunnerTests(SmokeTestCase):
                 "installed-permissions",
             ):
                 self.assertEqual(ran[entry["name"]], "SKIP", entry["name"])
-        self.assertRegex(out, r"Summary: 8 passed, 0 failed, \d+ skipped \(of \d+\)")
+        self.assertRegex(out, r"Summary: 9 passed, 0 failed, \d+ skipped \(of \d+\)")
         self.assertEqual(self.flatpak_calls, [])
 
     def test_strict_turns_a_skip_into_a_failure(self):

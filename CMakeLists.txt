@@ -152,13 +152,16 @@ find_package(X11)
 find_program(XGETTEXT_EXECUTABLE xgettext)
 find_program(MSGFMT_EXECUTABLE msgfmt)
 set(GETTEXT_PACKAGE "dasher-gtk")
-# Set before any install() references it (fresh-configure ordering).
-set(CMAKE_INSTALL_LOCALEDIR "share/locale" CACHE STRING "Locale install dir (relative to prefix)")
+# Not a plain set(... CACHE): pugixml and SDL include GNUInstallDirs too, which
+# leaves CMAKE_INSTALL_LOCALEDIR in the cache as an empty string.
+include(GNUInstallDirs)
 if(MSGFMT_EXECUTABLE)
 	file(GLOB PO_FILES ${CMAKE_CURRENT_LIST_DIR}/po/*.po)
 	set(MO_FILES)
 	foreach(PO ${PO_FILES})
 		get_filename_component(Locale ${PO} NAME_WE)
+		# The catalogue says zh-CN, gettext looks for zh_CN.
+		string(REPLACE "-" "_" Locale ${Locale})
 		set(MO ${CMAKE_CURRENT_BINARY_DIR}/po/${Locale}/LC_MESSAGES/${GETTEXT_PACKAGE}.mo)
 		add_custom_command(OUTPUT ${MO}
 			COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/po/${Locale}/LC_MESSAGES
@@ -277,7 +280,7 @@ message(STATUS "DasherCore engine version: ${DASHER_CORE_VERSION}")
 # (selftest build caught exactly that).
 add_compile_definitions(DASHER_ENGINE_VERSION="${DASHER_CORE_VERSION}")
 if(MSGFMT_EXECUTABLE)
-	target_compile_definitions(Dasher PRIVATE ENABLE_NLS GETTEXT_PACKAGE="${GETTEXT_PACKAGE}" LOCALEDIR="${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LOCALEDIR}")
+	target_compile_definitions(Dasher PRIVATE ENABLE_NLS GETTEXT_PACKAGE="${GETTEXT_PACKAGE}" LOCALEDIR="${CMAKE_INSTALL_FULL_LOCALEDIR}")
 	add_dependencies(Dasher translations)
 endif()
 

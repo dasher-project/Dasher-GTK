@@ -171,6 +171,18 @@ MUTATIONS = [
         ["cleanup"],
     ),
     (
+        "no-translations",
+        "the translations are not installed",
+        lambda b: remove(b, "files/share/locale"),
+        ["translations"],
+    ),
+    (
+        "locale-dir",
+        "the binary looks for its translations in a directory that is not there",
+        lambda b: patch(b, "files/dasher", b"/app/share/locale\0", b"/app/share/lxcale\0"),
+        ["translations"],
+    ),
+    (
         "screenshot-on-branch",
         "the screenshot URL names a branch",
         lambda b: edit(
