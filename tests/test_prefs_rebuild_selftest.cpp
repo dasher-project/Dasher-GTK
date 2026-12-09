@@ -16,9 +16,11 @@
 class PrefsRebuildSelftest {
   public:
     static void trigger_locale_rebuild(PreferencesWindow& prefs, int round) {
-        // Mirror the handler: set_locale() then rebuild_sections().
+        // Mirror the handler: set_locale(), rebuild_sections(), then the
+        // pages that are built once.
         prefs.m_bridge->set_locale(round % 2 == 0 ? "de" : "en");
         prefs.rebuild_sections();
+        prefs.m_language_changed.emit();
     }
 };
 

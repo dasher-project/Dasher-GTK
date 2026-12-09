@@ -14,6 +14,7 @@
 #include "gtkmm/window.h"
 #include <functional>
 #include <memory>
+#include <sigc++/adaptors/track_obj.h>
 #include <sigc++/signal.h>
 
 class DwellClickHandler;
@@ -67,6 +68,15 @@ class PreferencesWindow : public Gtk::Window {
     void add_locale_section();
     void add_privacy_section();
     void update_rate_readout();
+
+    // The pages above are built once, so their text is set through localize():
+    // now, and again for as long as `widget` lives when the language changes.
+    sigc::signal<void()> m_language_changed;
+    template <typename SetText>
+    void localize(Gtk::Widget& widget, SetText set_text) {
+        set_text();
+        m_language_changed.connect(sigc::track_object(std::move(set_text), widget));
+    }
 
     // Training-data row (Language page). The widgets live in the rebuilt
     // dynamic pages, so the pointers are nulled at the top of

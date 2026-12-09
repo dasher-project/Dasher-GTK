@@ -68,7 +68,6 @@
             }
             bindtextdomain(GETTEXT_PACKAGE, domain_dir.c_str());
             bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8");
-            textdomain(GETTEXT_PACKAGE);
         }
 #endif
 
