@@ -338,6 +338,11 @@ def top_level_problems(manifest):
             f"runtime-version is {version!r}: quote it, or YAML turns 51 into a number "
             "(and 25.08 into 25.08 the float)"
         )
+    if manifest.get("separate-locales") is not False:
+        problems.append(
+            f"separate-locales is {manifest.get('separate-locales')!r}, expected False: "
+            "otherwise the translations leave /app for a .Locale extension the bundles lack"
+        )
     return problems
 
 
@@ -830,11 +835,16 @@ class ManifestRuleTests(unittest.TestCase):
             ("sdk", "org.freedesktop.Sdk", r"sdk is 'org.freedesktop.Sdk'"),
             ("runtime-version", 51, r"runtime-version is 51: quote it"),
             ("runtime-version", 25.08, r"runtime-version is 25.08: quote it"),
+            ("separate-locales", True, r"separate-locales is True, expected False"),
         ):
             with self.subTest(key=key, value=value):
                 self.manifest = load_manifest()
                 self.manifest[key] = value
                 self.assertRuleFails(top_level_problems, pattern)
+
+    def test_a_manifest_without_separate_locales_fails(self):
+        del self.manifest["separate-locales"]
+        self.assertRuleFails(top_level_problems, r"separate-locales is None, expected False")
 
     def test_every_rule_is_applied_to_the_manifest(self):
         rules = {name for name, value in globals().items() if name.endswith("_problems")}

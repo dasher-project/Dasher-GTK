@@ -38,6 +38,14 @@
 #include <cstdio>
 #include <cmath>
 
+// The translation of text that has markup in it, or the English when the
+// translation's markup doesn't parse (es and it each have one like that): the
+// label would be left empty, or in the old language after a switch.
+static const char* markup_tr(const char* msgid) {
+    const char* translated = _(msgid);
+    return pango_parse_markup(translated, -1, 0, nullptr, nullptr, nullptr, nullptr) ? translated : msgid;
+}
+
 static std::vector<std::string> parse_json_keys(const std::string& json) {
     std::vector<std::string> keys;
     if (json.size() < 2 || json[0] != '[') return keys;
@@ -92,7 +100,7 @@ PreferencesWindow::~PreferencesWindow() {
 PreferencesWindow::PreferencesWindow(std::shared_ptr<DasherBridge> bridge, DwellClickHandler* dwell_handler)
     : m_bridge(bridge), m_dwell_handler(dwell_handler) {
     set_child(m_layout);
-    set_title(_("Dasher Preferences"));
+    localize(*this, [this]() { set_title(_("Dasher Preferences")); });
     set_default_size(600, 500);
     m_layout.append(m_sidebar);
     m_layout.append(m_stack);
@@ -111,11 +119,14 @@ PreferencesWindow::PreferencesWindow(std::shared_ptr<DasherBridge> bridge, Dwell
     auto* help_box = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL, 8);
     help_box->set_margin(12);
     auto* about = Gtk::make_managed<Gtk::Label>("");
-    about->set_markup(std::string(_("<big><b>Dasher v6</b></big>\n")) + _("GTK Edition"));
+    localize(*about, [about]() {
+        about->set_markup(std::string(markup_tr("<big><b>Dasher v6</b></big>\n")) + _("GTK Edition"));
+    });
     about->set_justify(Gtk::Justification::CENTER);
     help_box->append(*about);
     scrolled_help->set_child(*help_box);
-    m_stack.add(*scrolled_help, "help", _("About"));
+    m_stack.add(*scrolled_help, "help");
+    localize(*scrolled_help, [this, scrolled_help]() { m_stack.get_page(*scrolled_help)->set_title(_("About")); });
 
     // Record which settings tab the user opens (opt-in gated in AnalyticsClient).
     m_stack.property_visible_child().signal_changed().connect([this]() {
@@ -216,15 +227,15 @@ void PreferencesWindow::rebuild_sections() {
     struct GroupDef {
         std::string id;
         std::string label;
-        std::string group;
+        std::string group; // the engine's name for it: never translated
     };
 
     std::vector<GroupDef> groups = {
-        {"customization", _("Customization"), _("Customization")},
-        {"input", _("Input"), _("Input")},
-        {"language", _("Language"), _("Language")},
-        {"output", _("Output"), _("Output")},
-        {"gamemode", _("Game Mode"), _("Game Mode")},
+        {"customization", _("Customization"), "Customization"},
+        {"input", _("Input"), "Input"},
+        {"language", _("Language"), "Language"},
+        {"output", _("Output"), "Output"},
+        {"gamemode", _("Game Mode"), "Game Mode"},
     };
 
     // Control Mode (RFC 0021 / issue #109) is rendered by a deliberate
@@ -659,7 +670,7 @@ void PreferencesWindow::rebuild_sections() {
 }
 
 // Speech / TTS page. Built ONCE in the constructor and deliberately NOT part
-// of m_dynamic_pages: its content is locale-independent, and tearing it down
+// of m_dynamic_pages: localize() keeps its text current, and tearing it down
 // mid-rebuild is the use-after-free family behind issue #42 (the engine
 // dropdown's notify::selected can fire during dispose, when sibling widgets
 // captured by rebuild_creds — creds_box first in child order — are already
@@ -671,7 +682,7 @@ void PreferencesWindow::add_speech_section() {
     speech_box->set_margin(12);
 
     auto* speech_title = Gtk::make_managed<Gtk::Label>("");
-    speech_title->set_markup(_("<b>Speech Settings</b>"));
+    localize(*speech_title, [speech_title]() { speech_title->set_markup(markup_tr("<b>Speech Settings</b>")); });
     speech_title->set_halign(Gtk::Align::START);
     speech_box->append(*speech_title);
 
@@ -687,7 +698,8 @@ void PreferencesWindow::add_speech_section() {
             engine_names.push_back(e.name.empty() ? e.id : e.name);
         }
 
-        auto* engine_label = Gtk::make_managed<Gtk::Label>(_("TTS Engine"));
+        auto* engine_label = Gtk::make_managed<Gtk::Label>();
+        localize(*engine_label, [engine_label]() { engine_label->set_text(_("TTS Engine")); });
         engine_label->set_halign(Gtk::Align::START);
         speech_box->append(*engine_label);
 
@@ -701,7 +713,8 @@ void PreferencesWindow::add_speech_section() {
         auto cred_keys = std::make_shared<std::vector<std::string>>();
         auto cred_entries = std::make_shared<std::vector<Gtk::Entry*>>();
 
-        auto* voice_label = Gtk::make_managed<Gtk::Label>(_("Voice"));
+        auto* voice_label = Gtk::make_managed<Gtk::Label>();
+        localize(*voice_label, [voice_label]() { voice_label->set_text(_("Voice")); });
         voice_label->set_halign(Gtk::Align::START);
         speech_box->append(*voice_label);
 
@@ -786,11 +799,16 @@ void PreferencesWindow::add_speech_section() {
                     }
                 };
 
-                auto* model_lbl = Gtk::make_managed<Gtk::Label>(_("Default English model"));
+                auto* model_lbl = Gtk::make_managed<Gtk::Label>();
+                localize(*model_lbl, [model_lbl, sherpa_model]() {
+                    model_lbl->set_text(sherpa_model->empty() ? Glib::ustring(_("Default English model"))
+                                                              : Glib::ustring::compose(_("Model: %1"), *sherpa_model));
+                });
                 model_lbl->set_halign(Gtk::Align::START);
                 creds_box->append(*model_lbl);
 
-                auto* browse_btn = Gtk::make_managed<Gtk::Button>(_("Browse Models…"));
+                auto* browse_btn = Gtk::make_managed<Gtk::Button>();
+                localize(*browse_btn, [browse_btn]() { browse_btn->set_label(_("Browse Models…")); });
                 browse_btn->set_margin_top(4);
                 browse_btn->set_margin_bottom(4);
                 creds_box->append(*browse_btn);
@@ -877,9 +895,10 @@ void PreferencesWindow::add_speech_section() {
 
         rebuild_creds();
 
-        auto add_slider = [&](const Glib::ustring& label_text, float min, float max, float def, float step,
+        auto add_slider = [&](std::function<const char*()> label_text, float min, float max, float def, float step,
                               std::function<void(float)> setter) {
-            auto* lbl = Gtk::make_managed<Gtk::Label>(label_text);
+            auto* lbl = Gtk::make_managed<Gtk::Label>();
+            localize(*lbl, [lbl, label_text]() { lbl->set_text(label_text()); });
             lbl->set_halign(Gtk::Align::START);
             speech_box->append(*lbl);
 
@@ -894,11 +913,12 @@ void PreferencesWindow::add_speech_section() {
                 [adj, setter = std::move(setter)]() { setter(static_cast<float>(adj->get_value())); });
         };
 
-        add_slider(_("Rate"), 0.1, 3.0, 1.0, 0.1, [tts](float v) { tts->set_rate(v); });
-        add_slider(_("Pitch"), 0.1, 3.0, 1.0, 0.1, [tts](float v) { tts->set_pitch(v); });
-        add_slider(_("Volume"), 0.0, 2.0, 1.0, 0.1, [tts](float v) { tts->set_volume(v); });
+        add_slider([]() { return _("Rate"); }, 0.1, 3.0, 1.0, 0.1, [tts](float v) { tts->set_rate(v); });
+        add_slider([]() { return _("Pitch"); }, 0.1, 3.0, 1.0, 0.1, [tts](float v) { tts->set_pitch(v); });
+        add_slider([]() { return _("Volume"); }, 0.0, 2.0, 1.0, 0.1, [tts](float v) { tts->set_volume(v); });
 
-        auto* preview_btn = Gtk::make_managed<Gtk::Button>(_("Preview"));
+        auto* preview_btn = Gtk::make_managed<Gtk::Button>();
+        localize(*preview_btn, [preview_btn]() { preview_btn->set_label(_("Preview")); });
         preview_btn->set_halign(Gtk::Align::START);
         preview_btn->set_margin_top(8);
         speech_box->append(*preview_btn);
@@ -913,7 +933,7 @@ void PreferencesWindow::add_speech_section() {
         // every utterance automatically (whole-word matching, reloaded
         // on edit). This row surfaces the state and opens the file.
         auto* pron_title = Gtk::make_managed<Gtk::Label>("");
-        pron_title->set_markup(_("<b>Pronunciation exceptions</b>"));
+        localize(*pron_title, [pron_title]() { pron_title->set_markup(markup_tr("<b>Pronunciation exceptions</b>")); });
         pron_title->set_halign(Gtk::Align::START);
         pron_title->set_margin_top(8);
         speech_box->append(*pron_title);
@@ -934,16 +954,20 @@ void PreferencesWindow::add_speech_section() {
                 pron_status->set_text(_("No overrides yet — teach Dasher how words should sound"));
             }
         };
-        refresh_pron_status();
+        localize(*pron_status, refresh_pron_status);
 
-        auto* pron_hint = Gtk::make_managed<Gtk::Label>(
-            _("One per line:  botox = bow tocks   (or  botox = /ˈboʊ.tɑːks/ for engines with phoneme support)"));
+        auto* pron_hint = Gtk::make_managed<Gtk::Label>();
+        localize(*pron_hint, [pron_hint]() {
+            pron_hint->set_text(
+                _("One per line:  botox = bow tocks   (or  botox = /ˈboʊ.tɑːks/ for engines with phoneme support)"));
+        });
         pron_hint->set_halign(Gtk::Align::START);
         pron_hint->set_wrap(true);
         pron_hint->set_opacity(0.7);
         speech_box->append(*pron_hint);
 
-        auto* pron_btn = Gtk::make_managed<Gtk::Button>(_("Open overrides file"));
+        auto* pron_btn = Gtk::make_managed<Gtk::Button>();
+        localize(*pron_btn, [pron_btn]() { pron_btn->set_label(_("Open overrides file")); });
         pron_btn->set_halign(Gtk::Align::START);
         speech_box->append(*pron_btn);
 
@@ -979,7 +1003,9 @@ void PreferencesWindow::add_speech_section() {
     }
 
     scrolled_speech->set_child(*speech_box);
-    m_stack.add(*scrolled_speech, "speech", _("Speech"));
+    m_stack.add(*scrolled_speech, "speech");
+    localize(*scrolled_speech,
+             [this, scrolled_speech]() { m_stack.get_page(*scrolled_speech)->set_title(_("Speech")); });
     // Intentionally NOT pushed to m_dynamic_pages — see the note above.
 }
 
@@ -989,7 +1015,7 @@ void PreferencesWindow::add_locale_section() {
     box->set_margin(12);
 
     auto* title = Gtk::make_managed<Gtk::Label>("");
-    title->set_markup(_("<b>Language / Locale</b>"));
+    localize(*title, [title]() { title->set_markup(markup_tr("<b>Language / Locale</b>")); });
     title->set_halign(Gtk::Align::START);
     box->append(*title);
 
@@ -1017,19 +1043,35 @@ void PreferencesWindow::add_locale_section() {
 #ifdef ENABLE_NLS
         // RFC 0003 "two layers, one locale": switching the engine's locale
         // also switches the gettext LC_MESSAGES category so the chrome
-        // follows. A full UI refresh (rebuild) picks up the new strings.
+        // follows. The rebuild and m_language_changed pick up the new strings.
+        // gettext's name for it: zh_CN where the engine says zh-CN.
+        std::string language = locales[idx].code;
+        std::replace(language.begin(), language.end(), '-', '_');
 #ifdef _WIN32
-        _putenv_s("LANGUAGE", locales[idx].code.c_str());
+        _putenv_s("LANGUAGE", language.c_str());
 #else
-        setenv("LANGUAGE", locales[idx].code.c_str(), 1);
+        setenv("LANGUAGE", language.c_str(), 1);
 #endif
         setlocale(LC_ALL, locales[idx].code.c_str());
+#ifdef LC_MESSAGES
+        // gettext ignores LANGUAGE while the messages locale is "C" (or
+        // C.UTF-8), so that one category gets a real locale. Numbers and the
+        // character set stay as they were.
+        const char* messages = setlocale(LC_MESSAGES, nullptr);
+        if (!messages || messages[0] == 'C' || std::string(messages) == "POSIX") {
+            if (!setlocale(LC_MESSAGES, (language + ".UTF-8").c_str())) setlocale(LC_MESSAGES, "en_US.UTF-8");
+        }
+#endif
+        // Makes gettext forget the strings it looked up in the old language.
+        textdomain(textdomain(nullptr));
 #endif
         rebuild_sections();
+        m_language_changed.emit();
     });
 
     scrolled->set_child(*box);
-    m_stack.add(*scrolled, "locale", _("Locale"));
+    m_stack.add(*scrolled, "locale");
+    localize(*scrolled, [this, scrolled]() { m_stack.get_page(*scrolled)->set_title(_("Locale")); });
 }
 
 void PreferencesWindow::add_privacy_section() {
@@ -1038,23 +1080,28 @@ void PreferencesWindow::add_privacy_section() {
     box->set_margin(12);
 
     auto* title = Gtk::make_managed<Gtk::Label>("");
-    title->set_markup(_("<b>Privacy</b>"));
+    localize(*title, [title]() { title->set_markup(markup_tr("<b>Privacy</b>")); });
     title->set_halign(Gtk::Align::START);
     box->append(*title);
 
-    auto* blurb = Gtk::make_managed<Gtk::Label>(
-        _("Dasher collects anonymous usage analytics and crash reports to understand how the app is used and to "
-          "fix bugs. No typed text, clipboard contents, or personal information is ever collected."));
+    auto* blurb = Gtk::make_managed<Gtk::Label>();
+    localize(*blurb, [blurb]() {
+        blurb->set_text(
+            _("Dasher collects anonymous usage analytics and crash reports to understand how the app is used and to "
+              "fix bugs. No typed text, clipboard contents, or personal information is ever collected."));
+    });
     blurb->set_halign(Gtk::Align::START);
     blurb->set_wrap(true);
     blurb->set_xalign(0.0f);
     box->append(*blurb);
 
-    auto* opt_in = Gtk::make_managed<Gtk::CheckButton>(_("Share anonymous analytics and crash reports"));
+    auto* opt_in = Gtk::make_managed<Gtk::CheckButton>();
+    localize(*opt_in, [opt_in]() { opt_in->set_label(_("Share anonymous analytics and crash reports")); });
     opt_in->set_active(m_analytics.opted_in());
     box->append(*opt_in);
 
-    auto* reset_btn = Gtk::make_managed<Gtk::Button>(_("Reset analytics ID"));
+    auto* reset_btn = Gtk::make_managed<Gtk::Button>();
+    localize(*reset_btn, [reset_btn]() { reset_btn->set_label(_("Reset analytics ID")); });
     reset_btn->set_halign(Gtk::Align::START);
     reset_btn->set_sensitive(false);
     box->append(*reset_btn);
@@ -1065,7 +1112,8 @@ void PreferencesWindow::add_privacy_section() {
         auto* update_row = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 8);
         update_row->set_margin_top(4);
         update_row->set_margin_bottom(4);
-        auto* update_label = Gtk::make_managed<Gtk::Label>(_("Check for updates"));
+        auto* update_label = Gtk::make_managed<Gtk::Label>();
+        localize(*update_label, [update_label]() { update_label->set_text(_("Check for updates")); });
         update_label->set_halign(Gtk::Align::START);
         update_label->set_hexpand(true);
         update_row->append(*update_label);
@@ -1107,7 +1155,9 @@ void PreferencesWindow::add_privacy_section() {
     // canvas font). Irreversible + persists immediately, so confirm first —
     // dwell-to-click makes accidental activation a real risk for our users
     // (review feedback on #41).
-    auto* settings_reset_btn = Gtk::make_managed<Gtk::Button>(_("Reset engine settings to defaults"));
+    auto* settings_reset_btn = Gtk::make_managed<Gtk::Button>();
+    localize(*settings_reset_btn,
+             [settings_reset_btn]() { settings_reset_btn->set_label(_("Reset engine settings to defaults")); });
     settings_reset_btn->set_halign(Gtk::Align::START);
     box->append(*settings_reset_btn);
 
@@ -1142,12 +1192,15 @@ void PreferencesWindow::add_privacy_section() {
 #ifndef DASHER_GTK_VERSION
 #define DASHER_GTK_VERSION "0.0.0-dev"
 #endif
-    auto* version_label = Gtk::make_managed<Gtk::Label>(std::string(_("Dasher ")) + DASHER_GTK_VERSION);
+    auto* version_label = Gtk::make_managed<Gtk::Label>();
+    localize(*version_label,
+             [version_label]() { version_label->set_text(std::string(_("Dasher ")) + DASHER_GTK_VERSION); });
     version_label->set_halign(Gtk::Align::START);
     version_label->set_margin_top(12);
     version_label->add_css_class("dim-label");
     box->append(*version_label);
 
     scrolled->set_child(*box);
-    m_stack.add(*scrolled, "privacy", _("Privacy"));
+    m_stack.add(*scrolled, "privacy");
+    localize(*scrolled, [this, scrolled]() { m_stack.get_page(*scrolled)->set_title(_("Privacy")); });
 }
