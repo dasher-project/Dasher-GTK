@@ -54,6 +54,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="6.0.4" date="2026-12-09">
+      <description>
+        <p>This patch release brings Dasher's translations to the Linux Flatpak, which previously shipped none — its menus and settings were always in English. All 32 languages are now installed with the app, Preferences works properly in every language (including Simplified Chinese and European Portuguese following the system language, and the whole Preferences window updating when the language changes), and three input-method names can no longer be changed by a translation.</p>
+        <p>The Flatpak also has a new app id, <code>at.dasher.Dasher</code>, replacing <code>org.alternativeinterface.dasher</code>. The new app installs alongside the old one with default settings, so to keep yours: close Dasher, then copy <code>config</code> and <code>data</code> from <code>~/.var/app/org.alternativeinterface.dasher/</code> into <code>~/.var/app/at.dasher.Dasher/</code> before starting the new app, and re-apply any Flatpak permission overrides (e.g. with Flatseal) to the new id. Start it with <code>flatpak run at.dasher.Dasher</code>; both apps look the same in the app menu until the old one is removed. The new id also means the app no longer needs permission to own a special bus name.</p>
+      </description>
+    </release>
     <release version="6.0.3" date="2026-11-26">
       <description>
         <p>This patch release fixes speech through Microsoft's Edge voices: an October change to their service handshake had been rejecting every Edge synthesis with an error, while the voice list kept working and hid the break. The speech engine core moves to rust-tts-wrapper 1.17.0 with the corrected handshake (v1.16.3) and current pins.</p>
