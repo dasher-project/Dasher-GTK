@@ -12,7 +12,10 @@ void DwellClickHandler::set_enabled(bool enabled) {
     m_enabled = enabled;
     if (!enabled) {
         m_tracking = false;
-        m_clicked = false;
+        // m_clicked stays set until the release timer of a press has fired.
+        // Cleared here, re-enabling could start a second press while that
+        // timer is pending: it would replace m_unclick_conn, and the first
+        // timer would release the second press early and go untracked.
     }
 }
 

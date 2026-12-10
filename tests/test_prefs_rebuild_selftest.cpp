@@ -45,10 +45,11 @@ bool rebuild_round(PreferencesWindow* prefs, Glib::RefPtr<Gtk::Application> app)
         std::fflush(stdout);
         // #136: destroy the window and keep the loop running for more than
         // two periods of the rate timer. A callback that outlived the window
-        // touches destroyed widgets, so GTK criticals are fatal once it is gone.
+        // touches destroyed widgets, so GTK criticals are fatal from here on,
+        // the destruction itself included.
         app->hold();
-        g_prefs.reset();
         g_log_set_always_fatal(G_LOG_LEVEL_CRITICAL);
+        g_prefs.reset();
         Glib::signal_timeout().connect_once(
             [app]() {
                 std::printf("TEARDOWN CLEAN\n");
