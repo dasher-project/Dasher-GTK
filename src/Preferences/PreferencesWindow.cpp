@@ -84,6 +84,10 @@ static std::string prettify_key(const std::string& key) {
 }
 
 PreferencesWindow::~PreferencesWindow() {
+    // The rate readout timer must not fire into a destroyed window: GLib
+    // still dispatches a timeout that is due in the main loop iteration
+    // that destroys it (a quit signal with Preferences open, #136).
+    m_rate_timer_conn.disconnect();
     // Closing the prefs window with a model browser open left the
     // browser alive with callbacks into freed speech-section widgets
     // (one of the GTK_IS_LABEL critical paths). Its own destructor
@@ -140,7 +144,7 @@ PreferencesWindow::PreferencesWindow(std::shared_ptr<DasherBridge> bridge, Dwell
 
     // Refresh the Settings -> Output typing-rate readout ~2 Hz while this window is
     // open (the engine keeps a 5s rolling window). Moved from the footer (issue #35).
-    Glib::signal_timeout().connect(
+    m_rate_timer_conn = Glib::signal_timeout().connect(
         [this]() -> bool {
             update_rate_readout();
             return true;

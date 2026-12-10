@@ -30,8 +30,8 @@
     namespace {
     // SIGTERM and SIGINT close the main window as the user would, so that the
     // engine saves what it learned (dasher_destroy). Each signal is handled
-    // once: GLib then restores its default action, so sending it again ends
-    // a shutdown that hangs.
+    // once: when this callback has returned, GLib restores the signal's
+    // default action.
     gboolean on_quit_signal(gpointer data) {
         auto* app = static_cast<Gtk::Application*>(data);
         for (auto* window : app->get_windows()) {

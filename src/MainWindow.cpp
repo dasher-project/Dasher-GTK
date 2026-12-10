@@ -1008,7 +1008,7 @@ MainWindow::MainWindow()
     m_game_target_label.set_max_width_chars(60);
     m_game_target_label.set_name("GameTargetLabel");
     m_message_overlay.float_widget(m_game_target_label);
-    Glib::signal_timeout().connect(
+    m_rate_timer_conn = Glib::signal_timeout().connect(
         [this]() -> bool {
             const double cps = m_canvas.bridge->get_cps();
             const double wpm = m_canvas.bridge->get_wpm();
@@ -1063,6 +1063,9 @@ MainWindow::~MainWindow() {
     // A held editing key's repeat timer must not fire into a half-torn-down
     // window (its action captures `this`).
     stop_edit_key_repeat();
+    // Nor may the typing-rate timer: GLib still dispatches a timeout that is
+    // due in the main loop iteration that closes the window.
+    m_rate_timer_conn.disconnect();
     // Retire cross-thread idles before any member (or widget) teardown: the
     // DirectModeService worker's failure callback checks this flag inside its
     // queued idle, so nothing reaches a half-destroyed window afterwards.
