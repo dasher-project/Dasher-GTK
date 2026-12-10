@@ -218,6 +218,9 @@ class MainWindow : public Gtk::Window {
     sigc::connection m_editkey_repeat_conn;
     void start_edit_key_repeat(const std::function<void()>& action, int repeat_ms);
     void stop_edit_key_repeat();
+    // The 2 Hz typing-rate timer. Its callback captures `this`, so the
+    // destructor disconnects it.
+    sigc::connection m_rate_timer_conn;
 
     // RFC 0015 parity: keyboard-mode window opacity (persisted frontend-side).
     ui::UiSettings m_ui_settings = ui::UiSettings::load();

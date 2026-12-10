@@ -15,6 +15,7 @@
 #include <functional>
 #include <memory>
 #include <sigc++/adaptors/track_obj.h>
+#include <sigc++/connection.h>
 #include <sigc++/signal.h>
 
 class DwellClickHandler;
@@ -99,6 +100,9 @@ class PreferencesWindow : public Gtk::Window {
     Gtk::Widget* m_reset_font_btn = nullptr;
     // Live CPS/WPM readout hosted in Settings -> Output (moved from the footer, issue #35).
     Gtk::Label* m_rate_value = nullptr;
+    // The 2 Hz timer that refreshes it. Its callback captures `this`, so the
+    // destructor disconnects it.
+    sigc::connection m_rate_timer_conn;
     // RFC 0017 update-check opt-out. The switch state comes from
     // load_update_check_pref() (UiSettings) and saves via UiSettings —
     // there is no cached member to drift out of sync with the persisted

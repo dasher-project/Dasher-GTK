@@ -4,12 +4,17 @@
 // rebuild fires between real frames — the reviewer's crash needs mapped
 // children (StackSidebar holds notify handlers on each stack child).
 //
+// Then the window is destroyed with the main loop still running, as a quit
+// signal does with Preferences open (issue #136): its 2 Hz rate timer
+// captures `this` and used to fire into the destroyed window.
+//
 // Exit 0 = clean; crash = reproduced.
 #include "Preferences/PreferencesWindow.h"
 #include "Engine/DasherBridge.h"
 #include <gtkmm/application.h>
 #include <glibmm/main.h>
 #include <cstdio>
+#include <memory>
 
 // Friend of PreferencesWindow (see PreferencesWindow.h) so the selftest can
 // drive the private rebuild path exactly like the locale dropdown handler.
@@ -28,6 +33,7 @@ namespace {
 
 int g_round = 0;
 constexpr int kRounds = 8;
+std::unique_ptr<PreferencesWindow> g_prefs;
 
 bool rebuild_round(PreferencesWindow* prefs, Glib::RefPtr<Gtk::Application> app) {
     PrefsRebuildSelftest::trigger_locale_rebuild(*prefs, g_round);
@@ -36,7 +42,20 @@ bool rebuild_round(PreferencesWindow* prefs, Glib::RefPtr<Gtk::Application> app)
     g_round++;
     if (g_round >= kRounds) {
         std::printf("SELFTEST CLEAN\n");
-        app->quit();
+        std::fflush(stdout);
+        // #136: destroy the window and keep the loop running for more than
+        // two periods of the rate timer. A callback that outlived the window
+        // touches destroyed widgets, so GTK criticals are fatal from here on,
+        // the destruction itself included.
+        app->hold();
+        g_log_set_always_fatal(G_LOG_LEVEL_CRITICAL);
+        g_prefs.reset();
+        Glib::signal_timeout().connect_once(
+            [app]() {
+                std::printf("TEARDOWN CLEAN\n");
+                app->quit();
+            },
+            1200);
         return false;
     }
     // Re-arm on a timeout so real frames/idles run between rounds.
@@ -52,8 +71,8 @@ int main(int argc, char* argv[]) {
     auto app = Gtk::Application::create("at.dasher.Dasher.prefs-selftest");
 
     auto bridge = std::make_shared<DasherBridge>("Data", "");
-    auto prefs = std::make_unique<PreferencesWindow>(bridge, nullptr);
-    PreferencesWindow* prefs_raw = prefs.get();
+    g_prefs = std::make_unique<PreferencesWindow>(bridge, nullptr);
+    PreferencesWindow* prefs_raw = g_prefs.get();
 
     app->signal_activate().connect([&, prefs_raw]() {
         app->add_window(*prefs_raw);
@@ -70,6 +89,6 @@ int main(int argc, char* argv[]) {
     });
 
     const int rc = app->run(argc, argv);
-    prefs.reset();
+    g_prefs.reset();
     return rc;
 }

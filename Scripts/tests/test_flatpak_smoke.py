@@ -2553,8 +2553,8 @@ GOOD_START = {
     "exited_early": False,
     "name_owned_at_end": True,
     "actions": [],
-    "exited_on_sigterm": False,
-    "exit_status": -9,
+    "exited_on_sigterm": True,
+    "exit_status": 0,
     "name_released": True,
     "log": f"\n{BROADWAY_WARNING}\n",
 }
@@ -2689,7 +2689,7 @@ class HeadlessJudgementTests(SmokeTestCase):
         self.assertIn("alive for 5.23 s", messages["start"])
         self.assertIn("owned after 0.21 s", messages["bus-name"])
         self.assertIn("1 line(s) of output, 1 of them allowlisted", messages["log"])
-        self.assertIn("stopped with SIGKILL (known issue", messages["shutdown"])
+        self.assertIn("exits cleanly on SIGTERM", messages["shutdown"])
 
     # ── help ─────────────────────────────────────────────────────────────
     def test_help_that_fails(self):
@@ -2827,28 +2827,20 @@ class HeadlessJudgementTests(SmokeTestCase):
         self.assertIn("0 line(s)", self.assertPasses(self.suite_with(log=""), "log"))
 
     # ── shutdown ─────────────────────────────────────────────────────────
-    def test_exiting_on_sigterm_asks_for_the_known_issue_to_be_removed(self):
-        for status in (0, -15):
-            with self.subTest(status=status):
-                suite = self.suite_with(exited_on_sigterm=True, exit_status=status)
-                message = self.assertPasses(suite, "shutdown")
-                self.assertIn("exits on SIGTERM", message)
-                self.assertEqual(len(suite.notes), 1)
-                self.assertIn("remove 'sigterm-ignored' from KNOWN_ISSUES", suite.notes[0])
+    def test_a_clean_exit_on_sigterm_passes(self):
+        suite = self.suite_with()
+        self.assertIn("exits cleanly on SIGTERM", self.assertPasses(suite, "shutdown"))
+        self.assertEqual(suite.notes, [])
 
-    def test_ignoring_sigterm_fails_once_it_is_no_longer_a_known_issue(self):
-        with mock.patch.dict(smoke.KNOWN_ISSUES, clear=True):
-            self.assertFails(
-                self.suite_with(),
-                "shutdown",
-                r"did not exit within 5 s of SIGTERM and had to be killed",
-            )
-            suite = self.suite_with(exited_on_sigterm=True, exit_status=-15)
-            self.assertPasses(suite, "shutdown")
-            self.assertEqual(suite.notes, [])
+    def test_ignoring_sigterm_fails(self):
+        self.assertFails(
+            self.suite_with(exited_on_sigterm=False, exit_status=-9),
+            "shutdown",
+            r"did not exit within 5 s of SIGTERM and had to be killed",
+        )
 
     def test_a_quit_action_on_the_bus_is_pointed_out(self):
-        # Today there is none, so a clean exit cannot be asked for.
+        # Today there is none, so the app is stopped with SIGTERM.
         for actions, noted in (([], False), (None, False), (["about"], False), (["quit"], True)):
             with self.subTest(actions=actions):
                 suite = self.suite_with(actions=actions)
@@ -2861,16 +2853,14 @@ class HeadlessJudgementTests(SmokeTestCase):
         self.assertEqual(suite.notes, [])
 
     def test_a_bad_exit_status_after_sigterm_fails(self):
-        self.assertFails(
-            self.suite_with(exited_on_sigterm=True, exit_status=1),
-            "shutdown",
-            r"after SIGTERM the app exited with status 1",
-        )
-        self.assertFails(
-            self.suite_with(exited_on_sigterm=True, exit_status=-11),
-            "shutdown",
-            r"after SIGTERM the app exited with status -11",
-        )
+        # -15: the signal ended the app before it could save anything.
+        for status in (1, -11, -15):
+            with self.subTest(status=status):
+                self.assertFails(
+                    self.suite_with(exit_status=status),
+                    "shutdown",
+                    rf"after SIGTERM the app exited with status {status}",
+                )
 
     def test_a_name_that_outlives_the_app_fails(self):
         self.assertFails(
@@ -2878,10 +2868,6 @@ class HeadlessJudgementTests(SmokeTestCase):
             "shutdown",
             r"at.dasher.Dasher still has an owner after the app was stopped",
         )
-
-    def test_the_known_issues_all_have_a_reason(self):
-        for name, reason in smoke.KNOWN_ISSUES.items():
-            self.assertTrue(reason.strip(), name)
 
 
 # ══ Checks that judge what a sandbox helper prints ════════════════════════

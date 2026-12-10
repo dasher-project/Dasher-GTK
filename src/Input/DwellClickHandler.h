@@ -1,5 +1,6 @@
 #pragma once
 
+#include <sigc++/connection.h>
 #include <sigc++/signal.h>
 #include <glibmm/main.h>
 #include <chrono>
@@ -45,4 +46,7 @@ private:
 
     sigc::signal<void()> m_signal_click;
     sigc::signal<void()> m_signal_unclick;
+    // The 150 ms release timer. Its callback captures `this`, so the
+    // destructor disconnects it.
+    sigc::connection m_unclick_conn;
 };
