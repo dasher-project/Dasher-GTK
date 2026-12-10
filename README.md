@@ -550,11 +550,9 @@ All this adds about 3 to 5 minutes to a leg, most of it installing
 `org.flatpak.Builder` for the linter. Like the build itself it runs on pushes
 to `main`, tags and manual dispatch, not on pull requests.
 
-Known limits: the app ignores SIGTERM today (SDL takes the signal and the
-event loop drops the quit event), and it exports no `quit` action on the bus,
-so the `shutdown` check cannot ask for a clean exit; it reports the known
-issue, kills the app, and says so when either changes. `appstreamcli` is the
-host's, and what it treats as a warning has changed between releases (Ubuntu
+Known limits: the app exports no `quit` action on the bus, so the `shutdown`
+check stops it with SIGTERM, and says so when that changes. `appstreamcli` is
+the host's, and what it treats as a warning has changed between releases (Ubuntu
 24.04 has 1.0.x); the `metainfo` result names the version that ran.
 
 **3. Does the smoke test notice?**
@@ -582,10 +580,9 @@ packaging/flatpak/tests/mutation-test.py /tmp/dasher-fb/build
   annotation in CI) and should then be deleted from the list.
 - `LOG_ALLOWLIST` for a GLib warning the app logs at startup that is harmless
   in the test and `OUTPUT_ALLOWLIST` for any other line it prints (keep both
-  narrow: a wide pattern hides the next real error), `KNOWN_ISSUES` for a
-  known problem of the app the test has to live with (the run says when it is
-  fixed), `SHERPA_DEP_LICENCE_DIRS` when sherpa-onnx gains or loses a
-  statically linked dependency, and `VOICE` for the pinned test voice.
+  narrow: a wide pattern hides the next real error),
+  `SHERPA_DEP_LICENCE_DIRS` when sherpa-onnx gains or loses a statically
+  linked dependency, and `VOICE` for the pinned test voice.
 
 ## Privacy & analytics
 

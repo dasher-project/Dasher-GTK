@@ -84,11 +84,10 @@ LIMITS
     (Ubuntu 24.04 has 1.0.x); the metainfo check names the version it
     ran, so a difference between two machines can be told from the
     output.
-  - The app is stopped with SIGTERM, which it ignores today (see
-    KNOWN_ISSUES), and then killed. It offers no other way to ask it to
-    quit: it registers no GApplication actions, so org.gtk.Actions and
-    org.freedesktop.Application have nothing to activate. A clean exit
-    is therefore not tested.
+  - The app is stopped with SIGTERM, which has to end it cleanly. Quitting
+    over the bus is not tested: the app registers no GApplication actions,
+    so org.gtk.Actions and org.freedesktop.Application have nothing to
+    activate.
 
 WHAT TO EDIT WHEN SOMETHING CHANGES ON PURPOSE
 
@@ -102,8 +101,6 @@ WHAT TO EDIT WHEN SOMETHING CHANGES ON PURPOSE
                          harmless in the test environment.
   OUTPUT_ALLOWLIST       the app prints a new line at startup that is not
                          a GLib log message and is harmless.
-  KNOWN_ISSUES           a known problem of the app is fixed (the run
-                         tells you) or a new one has to be lived with.
   VOICE                  the pinned test voice.
 
 Stdlib only; Python 3.9 or newer on the host. The helpers under sandbox/
@@ -285,17 +282,6 @@ FATAL_LOG_PATTERNS = [
     r"stack smashing detected",
     r"Assertion .* failed",
 ]
-# Problems of the app (not of the packaging) that a check would otherwise
-# fail on. An entry keeps the run green; when the problem is gone the run
-# says so and the entry has to go.
-KNOWN_ISSUES = {
-    "sigterm-ignored": (
-        "the app does not exit on SIGTERM: SDL installs a handler that turns the signal "
-        "into an SDL quit event, and the event loop in src/Input/InputManager.cpp ignores "
-        "that event. The test stops the app with SIGKILL after 5 seconds. Reported "
-        "upstream; remove this entry when the run says the app exits on SIGTERM"
-    ),
-}
 
 # ── Speech ───────────────────────────────────────────────────────────────
 # The voice the synthesis check speaks with: the smallest English Piper
@@ -1871,20 +1857,18 @@ def check_shutdown(suite):
     if result.get("exited_early"):
         raise Failure("the app had already exited on its own (see the start check)")
     problems = []
-    known = "sigterm-ignored" in KNOWN_ISSUES
     if result.get("exited_on_sigterm"):
+        # 0 and not -15: ended by the signal, the app saves nothing.
         status = result.get("exit_status")
-        if status not in (0, -15):
+        if status != 0:
             problems.append(f"after SIGTERM the app exited with status {status}")
-        if known:
-            suite.note("the app now exits on SIGTERM: remove 'sigterm-ignored' from KNOWN_ISSUES")
-    elif not known:
+    else:
         problems.append("the app did not exit within 5 s of SIGTERM and had to be killed")
     if "quit" in (result.get("actions") or []):
         # Today the app exports no action at all (see LIMITS at the top).
         suite.note(
             "the app now exports a `quit` action on the bus: make sandbox/headless.py "
-            "activate it (org.gtk.Actions.Activate) and have this check expect a clean exit"
+            "activate it (org.gtk.Actions.Activate) instead of sending SIGTERM"
         )
     if result.get("pending_crash"):
         problems.append("a crash report was written: " + result["pending_crash"][:300])
@@ -1892,11 +1876,7 @@ def check_shutdown(suite):
         problems.append(f"{BUS_NAME} still has an owner after the app was stopped")
     if problems:
         raise Failure(*problems)
-    if result.get("exited_on_sigterm"):
-        return "exits on SIGTERM, bus name released, no crash report"
-    return (
-        "stopped with SIGKILL (known issue: SIGTERM is ignored), bus name released, no crash report"
-    )
+    return "exits cleanly on SIGTERM, bus name released, no crash report"
 
 
 @check(

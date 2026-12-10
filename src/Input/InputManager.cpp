@@ -77,6 +77,9 @@ void InputManager::set_canvas_size(int width, int height) {
 }
 
 void InputManager::sdl_thread_func() {
+    // main.cpp handles SIGTERM and SIGINT. SDL leaves a signal alone when it
+    // already has a handler, so this only matters if SDL ever starts first.
+    SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
     if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) {
         std::cerr << "InputManager: SDL joystick init failed: " << SDL_GetError() << std::endl;
         m_running = false;

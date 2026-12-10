@@ -3,6 +3,10 @@
 #include "Analytics/AnalyticsSettings.h"
 #include "Analytics/CrashReporter.h"
 #include <gtkmm/application.h>
+#ifndef _WIN32
+#include <csignal>
+#include <glib-unix.h>
+#endif
 #ifdef _WIN32
     // for __argc & __argv
     #include <cstdlib>
@@ -20,6 +24,26 @@
 // Stubs so unwrapped builds still compile with _() in the sources.
 #define _(String) (String)
 #define gettext(String) (String)
+#endif
+
+#ifndef _WIN32
+    namespace {
+    // SIGTERM and SIGINT close the main window as the user would, so that the
+    // engine saves what it learned (dasher_destroy). Each signal is handled
+    // once: GLib then restores its default action, so sending it again ends
+    // a shutdown that hangs.
+    gboolean on_quit_signal(gpointer data) {
+        auto* app = static_cast<Gtk::Application*>(data);
+        for (auto* window : app->get_windows()) {
+            if (auto* main_window = dynamic_cast<MainWindow*>(window)) {
+                main_window->close();
+                return G_SOURCE_REMOVE;
+            }
+        }
+        app->quit();
+        return G_SOURCE_REMOVE;
+    }
+    } // namespace
 #endif
 
     int main(int argc, char* argv[]) {
@@ -86,6 +110,10 @@
         });
 
         auto app = Gtk::Application::create("at.dasher.Dasher");
+#ifndef _WIN32
+        g_unix_signal_add(SIGTERM, on_quit_signal, app.get());
+        g_unix_signal_add(SIGINT, on_quit_signal, app.get());
+#endif
         // Shows the window and returns when it is closed.
         return app->make_window_and_run<MainWindow>(argc, argv);
     }
