@@ -209,8 +209,11 @@ MainWindow::MainWindow()
             if (saved.has_position) {
                 signal_map().connect([this, saved]() {
                     // After map the surface exists; defer one idle so the WM
-                    // has finished its own initial placement.
-                    Glib::signal_idle().connect_once([this, saved]() {
+                    // has finished its own initial placement. The window can
+                    // be gone by then (a quit signal right after launch), so
+                    // check the alive flag as the other idles do.
+                    Glib::signal_idle().connect_once([this, saved, alive = m_ui_alive]() {
+                        if (!alive->load()) return;
                         auto clamped = saved;
                         clamp_geometry_to_monitor(clamped);
                         WindowPlacementX11::move_to(*this, clamped.x, clamped.y);
@@ -1063,8 +1066,9 @@ MainWindow::~MainWindow() {
     // A held editing key's repeat timer must not fire into a half-torn-down
     // window (its action captures `this`).
     stop_edit_key_repeat();
-    // Nor may the typing-rate timer: GLib still dispatches a timeout that is
-    // due in the main loop iteration that closes the window.
+    // Nor may the typing-rate timer. Sources that are due are still dispatched
+    // after the window is destroyed: in the rest of that main loop iteration,
+    // and when GApplication drains the loop before run() returns.
     m_rate_timer_conn.disconnect();
     // Retire cross-thread idles before any member (or widget) teardown: the
     // DirectModeService worker's failure callback checks this flag inside its

@@ -4,7 +4,9 @@
 
 DwellClickHandler::DwellClickHandler() = default;
 
-DwellClickHandler::~DwellClickHandler() = default;
+DwellClickHandler::~DwellClickHandler() {
+    m_unclick_conn.disconnect();
+}
 
 void DwellClickHandler::set_enabled(bool enabled) {
     m_enabled = enabled;
@@ -71,11 +73,14 @@ void DwellClickHandler::on_frame() {
         m_clicked = true;
         m_signal_click.emit();
 
-        Glib::signal_timeout().connect_once([this]() {
-            m_signal_unclick.emit();
-            m_clicked = false;
-            m_tracking = false;
-        }, 150);
+        m_unclick_conn = Glib::signal_timeout().connect(
+            [this]() {
+                m_signal_unclick.emit();
+                m_clicked = false;
+                m_tracking = false;
+                return false; // one-shot
+            },
+            150);
     }
 }
 

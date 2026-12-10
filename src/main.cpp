@@ -3,13 +3,12 @@
 #include "Analytics/AnalyticsSettings.h"
 #include "Analytics/CrashReporter.h"
 #include <gtkmm/application.h>
-#ifndef _WIN32
-#include <csignal>
-#include <glib-unix.h>
-#endif
 #ifdef _WIN32
     // for __argc & __argv
     #include <cstdlib>
+#else
+#include <csignal>
+#include <glib-unix.h>
 #endif
 
 #ifdef ENABLE_NLS

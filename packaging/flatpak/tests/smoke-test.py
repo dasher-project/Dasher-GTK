@@ -1858,7 +1858,7 @@ def check_shutdown(suite):
         raise Failure("the app had already exited on its own (see the start check)")
     problems = []
     if result.get("exited_on_sigterm"):
-        # 0 and not -15: ended by the signal, the app saves nothing.
+        # Only 0 passes: -15 means the signal ended the app, which saves nothing.
         status = result.get("exit_status")
         if status != 0:
             problems.append(f"after SIGTERM the app exited with status {status}")

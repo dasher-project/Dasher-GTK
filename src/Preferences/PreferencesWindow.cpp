@@ -84,9 +84,9 @@ static std::string prettify_key(const std::string& key) {
 }
 
 PreferencesWindow::~PreferencesWindow() {
-    // The rate readout timer must not fire into a destroyed window: GLib
-    // still dispatches a timeout that is due in the main loop iteration
-    // that destroys it (a quit signal with Preferences open, #136).
+    // The rate readout timer must not fire into a destroyed window: a
+    // timeout that is due is still dispatched after the window is gone
+    // (see ~MainWindow).
     m_rate_timer_conn.disconnect();
     // Closing the prefs window with a model browser open left the
     // browser alive with callbacks into freed speech-section widgets
