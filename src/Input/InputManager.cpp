@@ -19,7 +19,10 @@ void InputManager::activate() {
 }
 
 void InputManager::deactivate() {
-    if (!m_running.exchange(false)) return;
+    // Join whenever there is a thread, not only while it is running: when
+    // SDL init fails the thread clears m_running and returns by itself, and
+    // destroying a std::thread that is still joinable calls std::terminate.
+    m_running = false;
     if (m_sdl_thread.joinable()) {
         m_sdl_thread.join();
     }
